@@ -2,6 +2,9 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AnimeHub</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6c4cf1">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#f6f5fb;--card:#fff;--tx:#1d1b2e;--mu:#6b6880;--ac:#6c4cf1;--bd:#e3e0f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#14121f;--card:#1f1c30;--tx:#f0eefa;--mu:#a29fba;--bd:#332f4a;color-scheme:dark}}
@@ -74,4 +77,5 @@ $("feed").onclick=async e=>{const b=e.target.closest("button");if(!b)return;cons
  else if(a=="rep"){updateDoc(r,{reports:increment(1)});alert("Merci, signalement envoyé.")}
  else if(a=="del"&&confirm("Supprimer ?"))deleteDoc(r);
  else if(a=="cm"){const v=$("c"+id).value.trim();if(v)updateDoc(r,{comments:arrayUnion({u:"Visiteur",t:v})})}};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script></main></body></html>
