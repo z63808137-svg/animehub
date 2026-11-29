@@ -11,19 +11,20 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
 main{max-width:560px;margin:0 auto;padding:12px}h1{font-size:22px;margin:4px 0 10px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
-input,textarea,button{font:inherit;color:var(--tx)}
-input[type=text],input[type=email],input[type=password],textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px}
+input,textarea,button,select{font:inherit;color:var(--tx)}
+input[type=text],input[type=email],input[type=password],textarea,select{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px}
 button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:9px 14px;cursor:pointer}
 button.g{background:transparent;color:var(--mu);padding:6px 8px}
 .rules,.meta{font-size:13px;color:var(--mu)}.chk{display:flex;gap:8px;font-size:13px;color:var(--mu);margin:8px 0}
 video,img.m{width:100%;border-radius:10px;margin:8px 0;max-height:60vh;background:#000}
 .row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.cm{font-size:14px;margin:4px 0}
 .cmi{display:flex;gap:6px;margin-top:6px}.cmi input{flex:1;margin:0}.empty{text-align:center;color:var(--mu);padding:24px}
-.hide{display:none}
+.hide{display:none}.num{font-size:22px;font-weight:700;letter-spacing:1px}
 </style></head><body><main>
 <h1>🎬 AnimeHub</h1>
-<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="meta" id="st">Mode visiteur</span><button class="g" id="adm">🔐 Admin</button></div>
-<div class="card hide" id="login"><input id="em" type="email" placeholder="E-mail admin"><input id="pw" type="password" placeholder="Mot de passe"><button id="go">Connexion</button></div>
+<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="meta" id="st">Mode visiteur</span><button class="g" id="adm">👤 Compte</button></div>
+<div class="card hide" id="login"><input id="em" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe (6 caractères minimum)"><div class="row"><button id="go">Connexion</button><button class="g" id="su">Créer un compte</button></div></div>
+<div class="card hide" id="pend"></div>
 <div class="card hide" id="form">
 <input id="title" type="text" placeholder="Titre" maxlength="80"><textarea id="desc" rows="2" placeholder="Description"></textarea>
 <input id="file" type="file" accept="video/*,image/*">
@@ -31,51 +32,84 @@ video,img.m{width:100%;border-radius:10px;margin:8px 0;max-height:60vh;backgroun
 <label class="chk"><input id="prem" type="checkbox"> Contenu Premium (payant)</label>
 <label class="chk"><input id="ok" type="checkbox"> Je certifie avoir les droits sur ce contenu.</label>
 <button id="pub">Publier</button> <span class="meta" id="pr"></span></div>
-<div class="card hide" id="pay"><b>Débloquer le contenu Premium</b><p class="rules">Paiements bientôt disponibles :</p>
-<div class="row"><button disabled>Wave</button><button disabled>Orange Money</button><button disabled>Moov Money</button></div><button class="g" id="cl">Fermer</button></div>
+<div class="card hide" id="pay"><b>⭐ Accès Premium : 1 500 FCFA</b>
+<p class="rules">1. Envoie 1 500 FCFA par Wave, Orange Money ou Moov Money au :</p>
+<div class="num">01 43 63 00 66</div><button class="g" id="cp">📋 Copier le numéro</button>
+<p class="rules">2. Choisis le moyen utilisé et écris le numéro de la transaction (reçu par SMS).<br>3. Ton accès est activé après vérification.</p>
+<select id="meth"><option>Wave</option><option>Orange Money</option><option>Moov Money</option></select>
+<input id="ref" type="text" placeholder="Numéro de transaction" maxlength="60">
+<button id="paid">J’ai payé</button> <button class="g" id="cl">Fermer</button><div class="meta" id="pm"></div></div>
 <input id="q" type="text" placeholder="Rechercher…"><div id="feed"></div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,onSnapshot,query,orderBy,doc,updateDoc,deleteDoc,increment,arrayUnion,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,setDoc,getDoc,onSnapshot,query,orderBy,where,doc,updateDoc,deleteDoc,increment,arrayUnion,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getStorage,ref,uploadBytesResumable,getDownloadURL} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-// === À REMPLACER par ta config Firebase (Paramètres du projet > Tes applications) ===
 const firebaseConfig={apiKey:"AIzaSyA2oTKT02fVcL5UOPPFZfNw1IlshE5hSMg",authDomain:"nexus-cc375.firebaseapp.com",projectId:"nexus-cc375",storageBucket:"nexus-cc375.firebasestorage.app",messagingSenderId:"835778273255",appId:"1:835778273255:web:0fa7b1b1e1613f736d2742"};
-const ADMIN_UID="Uo1qKaaAaaYjLNckuEF4xAfS3qp1"; // Authentication > Utilisateurs > UID
+const ADMIN_UID="Uo1qKaaAaaYjLNckuEF4xAfS3qp1";
 const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app),st=getStorage(app);
-const $=s=>document.getElementById(s);let admin=false,posts=[];
+const $=s=>document.getElementById(s);
+let user=null,admin=false,premium=false,posts=[],secrets={},mine=[],pend=[],u1,u2,u3;
 const esc=s=>{const d=document.createElement("div");d.textContent=s||"";return d.innerHTML};
-onAuthStateChanged(auth,u=>{admin=!!u&&u.uid===ADMIN_UID;$("form").classList.toggle("hide",!admin);$("login").classList.add("hide");
- $("st").textContent=admin?"Mode admin":"Mode visiteur";$("adm").textContent=admin?"🚪 Quitter":"🔐 Admin";render()});
-onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc")),s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render()});
+onAuthStateChanged(auth,u=>{
+ user=u;admin=!!u&&u.uid===ADMIN_UID;premium=false;secrets={};mine=[];pend=[];
+ [u1,u2,u3].forEach(f=>f&&f());$("login").classList.add("hide");
+ if(u){u1=onSnapshot(doc(db,"users",u.uid),s=>{premium=!!(s.exists()&&s.data().premium);ui();loadSecrets()},()=>{});
+  u2=onSnapshot(query(collection(db,"payments"),where("uid","==",u.uid)),s=>{mine=s.docs.map(d=>d.data());ui()},()=>{})}
+ if(admin)u3=onSnapshot(query(collection(db,"payments"),where("status","==","pending")),s=>{pend=s.docs.map(d=>({id:d.id,...d.data()}));ui()},()=>{});
+ ui();loadSecrets()});
+onSnapshot(query(collection(db,"posts"),orderBy("createdAt","desc")),s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));render();loadSecrets()});
+function ui(){
+ $("form").classList.toggle("hide",!admin);
+ $("st").textContent=admin?"Mode admin":user?(premium?"⭐ Premium actif":mine.some(m=>m.status=="pending")?"Paiement en cours de vérification":"Connecté"):"Mode visiteur";
+ $("adm").textContent=user?"🚪 Quitter":"👤 Compte";
+ $("pend").classList.toggle("hide",!(admin&&pend.length));
+ $("pend").innerHTML="<b>Paiements à vérifier</b>"+pend.map(p=>`<div class="cm">${esc(p.email)} · ${esc(p.method)} · <b>${esc(p.ref)}</b><div class="row"><button data-pa="ok" data-id="${p.id}" data-u="${p.uid}" data-e="${esc(p.email)}">Activer</button><button class="g" data-pa="no" data-id="${p.id}">Refuser</button></div></div>`).join("");
+ render()}
+async function loadSecrets(){
+ if(!(admin||premium))return;
+ posts.filter(p=>p.prem&&secrets[p.id]===undefined).forEach(async p=>{secrets[p.id]={};
+  try{const s=await getDoc(doc(db,"secrets",p.id));secrets[p.id]=s.exists()?s.data():{};render()}catch(e){}})}
 function render(){
  const q=$("q").value.toLowerCase();
  const l=posts.filter(p=>(admin||(p.reports||0)<3)&&((p.title||"")+(p.desc||"")).toLowerCase().includes(q));
  if(!l.length){$("feed").innerHTML='<div class="empty">Aucune publication pour l’instant.</div>';return}
  $("feed").innerHTML=l.map(p=>{
-  const lock=p.prem&&!admin;
-  const m=lock?`<button data-a="pay" data-i="${p.id}">🔒 Premium : débloquer</button>`:p.url?(p.type&&p.type.startsWith("video")?`<video controls playsinline src="${p.url}"></video>`:`<img class="m" src="${p.url}" alt="">`):"";
+  const open=!p.prem||admin||premium,sc=p.prem?(secrets[p.id]||{}):p;
+  const m=!open?`<button data-a="pay">🔒 Premium : débloquer</button>`:sc.url?(sc.type&&sc.type.startsWith("video")?`<video controls playsinline src="${sc.url}"></video>`:`<img class="m" src="${sc.url}" alt="">`):"";
+  const d=open?esc(sc.desc):'<span class="meta">Contenu réservé aux abonnés Premium.</span>';
   const c=(p.comments||[]).map(x=>`<div class="cm"><b>${esc(x.u)}</b> ${esc(x.t)}</div>`).join("");
-  return `<div class="card"><b>${p.prem?"⭐ ":""}${esc(p.title)}</b>${m}<div>${esc(p.desc)}</div>
+  return `<div class="card"><b>${p.prem?"⭐ ":""}${esc(p.title)}</b>${m}<div>${d}</div>
   <div class="row"><button class="g" data-a="like" data-i="${p.id}">❤️ ${p.likes||0}</button><button class="g" data-a="rep" data-i="${p.id}">🚩 Signaler</button>${admin?`<button class="g" data-a="del" data-i="${p.id}">🗑️ Supprimer</button>`:""}</div>${c}
   <div class="cmi"><input type="text" id="c${p.id}" placeholder="Commenter…" maxlength="300"><button data-a="cm" data-i="${p.id}">OK</button></div></div>`}).join("")}
 $("q").oninput=render;$("cl").onclick=()=>$("pay").classList.add("hide");
-$("adm").onclick=()=>{admin?signOut(auth):$("login").classList.toggle("hide")};
-$("go").onclick=()=>signInWithEmailAndPassword(auth,$("em").value,$("pw").value).catch(()=>alert("Connexion refusée."));
+$("adm").onclick=()=>{user?signOut(auth):$("login").classList.toggle("hide")};
+$("go").onclick=()=>signInWithEmailAndPassword(auth,$("em").value,$("pw").value).catch(()=>alert("Connexion refusée : e-mail ou mot de passe incorrect."));
+$("su").onclick=()=>createUserWithEmailAndPassword(auth,$("em").value,$("pw").value).catch(()=>alert("Impossible de créer le compte : e-mail déjà utilisé ou mot de passe trop court."));
+$("cp").onclick=()=>{try{navigator.clipboard.writeText("0143630066");alert("Numéro copié.")}catch(e){}};
+$("paid").onclick=async()=>{
+ const r=$("ref").value.trim();if(r.length<4)return alert("Écris le numéro de la transaction.");
+ try{await addDoc(collection(db,"payments"),{uid:user.uid,email:user.email,method:$("meth").value,ref:r,status:"pending",createdAt:serverTimestamp()});
+ $("ref").value="";$("pay").classList.add("hide");alert("Demande envoyée ✅. Ton accès sera activé après vérification.")}catch(e){alert("Erreur, réessaie.")}};
+$("pend").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+ try{if(b.dataset.pa=="ok"){const w=writeBatch(db);w.set(doc(db,"users",b.dataset.u),{premium:true,email:b.dataset.e});w.update(doc(db,"payments",b.dataset.id),{status:"approved"});await w.commit()}
+ else await updateDoc(doc(db,"payments",b.dataset.id),{status:"rejected"})}catch(x){alert("Erreur : "+x.message)}};
 $("pub").onclick=async()=>{
- const t=$("title").value.trim(),f=$("file").files[0];
+ const t=$("title").value.trim(),f=$("file").files[0],pr=$("prem").checked,d=$("desc").value.trim();
  if(!t)return alert("Ajoute un titre.");if(!$("ok").checked)return alert("Certifie que tu as les droits.");
- let url="",type="";
+ try{let url="",type="";
  if(f){const r=ref(st,"posts/"+Date.now()+"_"+f.name.replace(/[^\w.-]/g,"_")),task=uploadBytesResumable(r,f);
   await new Promise((ok,ko)=>task.on("state_changed",s=>$("pr").textContent=Math.round(s.bytesTransferred/s.totalBytes*100)+" %",ko,ok));
   url=await getDownloadURL(r);type=f.type}
- await addDoc(collection(db,"posts"),{title:t,desc:$("desc").value.trim(),url,type,prem:$("prem").checked,likes:0,reports:0,comments:[],createdAt:serverTimestamp()});
- $("title").value=$("desc").value=$("file").value="";$("ok").checked=$("prem").checked=false;$("pr").textContent="Publié ✅"};
-$("feed").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a,id=b.dataset.i,r=doc(db,"posts",id);
- if(a=="pay")$("pay").classList.remove("hide");
+ const base={title:t,prem:pr,likes:0,reports:0,comments:[],createdAt:serverTimestamp()};
+ if(pr){const r=await addDoc(collection(db,"posts"),{...base,desc:"",url:"",type:""});await setDoc(doc(db,"secrets",r.id),{url,type,desc:d})}
+ else await addDoc(collection(db,"posts"),{...base,desc:d,url,type});
+ $("title").value=$("desc").value=$("file").value="";$("ok").checked=$("prem").checked=false;$("pr").textContent="Publié ✅"}catch(e){alert("Erreur : "+e.message)}};
+$("feed").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a,id=b.dataset.i,r=doc(db,"posts",id||"x");
+ if(a=="pay"){if(!user){$("login").classList.remove("hide");window.scrollTo(0,0);return alert("Connecte-toi ou crée un compte pour débloquer le Premium.")}$("pay").classList.remove("hide");window.scrollTo(0,0)}
  else if(a=="like")updateDoc(r,{likes:increment(1)});
  else if(a=="rep"){updateDoc(r,{reports:increment(1)});alert("Merci, signalement envoyé.")}
- else if(a=="del"&&confirm("Supprimer ?"))deleteDoc(r);
- else if(a=="cm"){const v=$("c"+id).value.trim();if(v)updateDoc(r,{comments:arrayUnion({u:"Visiteur",t:v})})}};
+ else if(a=="del"&&confirm("Supprimer ?")){deleteDoc(r);deleteDoc(doc(db,"secrets",id)).catch(()=>{})}
+ else if(a=="cm"){const v=$("c"+id).value.trim();if(v)updateDoc(r,{comments:arrayUnion({u:user?user.email.split("@")[0]:"Visiteur",t:v})})}};
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 </script></main></body></html>
